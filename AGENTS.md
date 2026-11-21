@@ -1,116 +1,117 @@
-# Agent and AI information
+# mulle-sde project
 
-## MANDATORY FIRST STEPS - DO THIS IMMEDIATELY
+This file is the project's facts and command map. Re-read it after a compaction
+instead of guessing. `mulle-sde howto` is the manual, `mulle-sde api` the API
+reference, `mulle-sde code` finds code.
 
-🚨 **CRITICAL: YOU MUST DO THIS AT THE START OF EVERY CHAT SESSION** 🚨
+## Situation → command
 
-DO NOT skip these steps. DO NOT treat them as optional. DO NOT proceed with any
-task until you have completed ALL of these commands in order:
+| If you need to ... | Run |
+| --- | --- |
+| which howto applies | `mulle-sde howto apropos "<words>"` |
+| list/read a howto | `mulle-sde howto list` / `mulle-sde howto show <role/topic>` |
+| the coding style | `mulle-sde howto show --keyword styleguide --keyword "$(mulle-sde env get PROJECT_DIALECT)"` |
+| find an API | `mulle-sde api apropos "<words>"`, `mulle-sde api cat <lib>` |
+| find a symbol | `mulle-sde code search <sym>` / `mulle-sde code symbol --dependencies` |
+| who calls it | `mulle-sde code callers <sym>` |
+| add a source file | `mulle-sde add src/foo.<ext>` (auto-reflects) |
+| files added/removed/renamed | `mulle-sde reflect` BEFORE check/craft |
+| fast syntax/type check | `mulle-sde check` (no link, ~1s) |
+| linked binary | `mulle-sde craft` (`-g` rebuild, `--clean` first) |
+| run it | `mulle-sde run` |
+| build log | `mulle-sde log`, then `mulle-sde log <step>` |
+| build seems stale | `mulle-sde verify` |
+| editing shell code | `mulle-bashfunctions toc` first |
 
-### Step 1: REQUIRED - Enable vibecoding and study the returned information
+## Hard rules
 
-```bash
-mulle-sde vibecoding on          # detach training wheels for freewheeling AIs
-mulle-sde commands               # what's available
-mulle-bashfunctions flags        # how to trace mulle-sde operations
-mulle-sde api list               # available API information
-mulle-sde howto list             # available tooling information
-mulle-sde howto cat dependency
-mulle-sde howto cat testing
-```
+- No destructive git (`revert`, `checkout`, `reset`, `clean`): it destroys work.
+- Do not bypass `mulle-sde` for the build: no `cmake`, `make`, manual compiler
+  calls, or hand-edited generated files.
+- `VARIABLE=val mulle-sde ...` is dropped (env is rebuilt). Use `-DKEY=VAL`:
+  `mulle-sde -DCFLAGS="-DX=1" craft`, `mulle-sde -DCC=tcc craft`.
+- Do not switch vibecoding off to get unstuck. Ask the user.
+- Craft/build failed? Read `mulle-sde log` and `mulle-sde <cmd> help`. Never
+  re-run a build just to read or grep its output.
+- Avoid pipes like `cmd | head/grep/tail`: they hide the exit status and truncate
+  mid-line, inviting a re-run. Redirect to a file once, then read/grep that
+  file: `mulle-sde craft >/tmp/craft.txt 2>&1; grep ... /tmp/craft.txt`.
 
-The provided information is CRITICAL to your success.
+## Done means verified
 
-## TRANSGRESSIONS PUNISHABLE BY DEATH
+`check` (or `craft` if you need a binary), read `log` for your errors, run/test
+the changed behavior, inspect a real artifact for visual output. State what you
+could not verify. A compile alone is not proof.
+## Executable
 
-DO NOT `git revert` AND DO NOT clobber files with git `checkout`  or run
-any other destructive git command. You will be shot and another better AI
-will take your place.
-
-## OTHER PUNISHABLE TRANSGRESSIONS
-
-DO NOT attempt to fix build system problems with *anything* else then standard
-mulle-sde commands. If you feel stuck, ask the user for help.
+mulle-sde cannot see that a dependency's sources or headers changed.
+After edits to dependencies run `mulle-sde recraft` (main project, demo) or
+`mulle-sde retest` (test project) before trusting a build, a run, or a new
+header/symbol. Assuming a dependency edit appears by itself is the number one
+time waster.
 
 
-## MANDATORY BEFORE WRITING ANY PROJECT CODE
-
-🚨 **YOU MUST RUN THIS COMMAND BEFORE WRITING OR MODIFYING ANY PROJECT CODE** 🚨
-
-```bash
-value="$(mulle-sde env get PROJECT_DIALECT)"
-value="${value:-$(mulle-sde env get PROJECT_LANGUAGE)}"
-mulle-sde howto show --keyword styleguide --keyword "${value}"
-```
-
-This gets the style information for the project. It is NOT optional.
-
-And get familiar with the available API. You MUST always use custom API
-in favor of standard API, when available:
-
-``` bash
-mulle-sde api list
-```
-
-## MANDATORY BEFORE CHANGING ANY MULLE-SDE SHELL CODE
-
-🚨 **YOU MUST RUN THIS COMMAND BEFORE WRITING OR MODIFYING ANY MULLE-SDE SHELL CODE** 🚨
+If `test/` exists it is an isolated mulle-sde project — build and run tests
+there, never with a bare `craft`:
 
 ```bash
-mulle-bashfunctions toc
+mulle-sde test craft
+mulle-sde test run      # compares against .stdout goldens
+mulle-sde retest        # after dependency edits: tidy refetch+rebuild, expensive
 ```
 
-This gets you the coding information for the shell/bash project. It is NOT optional.
-## Library
-
-This is a library project, you can not run it.
+The test project cannot see main-project or dependency edits either — `retest`
+is required there.
 ## C
 
-This is a C project.
-## Objective-C
+- `#include "include.h"` (generated by `reflect`; it orders all project headers).
+  Do not include project headers individually.
+- New files: `mulle-sde add src/foo.c` (creates `.c`+`.h`), or
+  `mulle-sde add -t file src/foo.c` for a bare file; then `reflect`.
+- Missing header → `mulle-sde dependency add`; missing symbol →
+  `mulle-sde library add`.
 
-This is a mulle-objc Objective C project.
+### Style (mulle-c)
 
-### Instances
+3-space indent, no tabs. Allman braces (brace on its own line). No space after a
+keyword/function before `(`: `if( cond)`, `while( i < n)`. `return( expr);` but
+plain `return;`. Declare all locals at the top of the function (C89), one per
+line, sorted by name; initialize only when required. Columnar-align declarations
+and assignments. `case`/`goto` labels align with the block's opening brace.
+Full guide: `mulle-sde howto show sde/coder/c-styleguide`
 
--   Avoid alloc / init / autorelease, prefer +instance and factory methods
--   Never call -release except in dealloc
--   Never call -alloc/init or +new without -autorelease except in -init
-    methods, were you should avoid -autorelease
+### Memory
 
-### Properties
+Never `char buf[CONST]` for variable-size data: it cannot grow, so it truncates
+or overflows.
+- Temp strings/data: `mulle_buffer_do( buf) { ... }` — grows, self-cleaning.
+- Temp array/scratch: `mulle_alloca_do( p, T, n) { ... }` — starts on the stack,
+  grows to the heap, auto-freed. No `malloc`/`free` for short-lived temporaries.
+- Long-lived or caller-owned: `struct mulle_allocator *`.
+## mulle-objc (Objective-C)
 
--   Do not use dot-syntax for property access.
--   Convert all property reads and writes to explicit message sends.
-    -   **Read:** `[self property]` instead of `self.property`.
-    -   **Write:** `[self setProperty:value]` instead of `self.property = value`
--   Do not use class properties
--   Do not use `atomic`, `weak`, `strong`
--   `char *` properties that hold UTF8 strings must be named "<propertyName>UTF8String"
+Not Apple ObjC. These are the differences that will bite:
 
-### No Blocks
+- Factory methods (`+instance`, ...) instead of `-alloc`/`-init`/`-autorelease`.
+  `-release` only in `-dealloc`. No bare `-alloc`/`-init`/`+new`; in `-init`
+  also no `-autorelease`.
+- No dot-syntax, no class properties, no `atomic`/`weak`/`strong`.
+  `char *` that holds UTF-8 is named `<name>UTF8String`.
+- Property-backed state: `@property` in `@interface`, no ivar. Other ivars in
+  `@interface`, never in `@implementation`.
+- Not available: blocks (`^`), `__bridge`, `@package`, `@import`, `@synthesize`,
+  `nullable`, lightweight generics (`NSArray<...>`), class extensions.
+  Use `BOOL`, not `bool`.
 
--   Do not use ^ block syntax under any circumstance
+Full guide: `mulle-sde howto show objc/coder/objc-styleguide`
+## Build files
 
-### Misc
+Never hand-edit the build; it is generated. Only these are touched, and
+preferably via `mulle-sde`:
 
--   Do not use `__bridge`
--   Do not use `@package`, `@import`, `@synthesize`
--   Use `BOOL` not `bool`
--   Do not use `nullable`
--   Do not use generics like `NSArray <NSString *>`
--   Do not use class extensions like `@implementation()`
--   Do not define instance variables in `@implementation` only in `@interface`
-
-## CMake Guidelines
-
-Changes to the build system must be done with `mulle-sde`. Only edit CMake
-files as a  _very_ last resort and under user guidance.
-
-
-| Path             | Editable? | Notes                                                        |
-| ---------------- | --------- | ------------------------------------------------------------ |
-| `CMakeLists.txt` | Yes       | High-level project settings.                                 |
-| `cmake/`         | Yes       | Override modules by copying from `cmake/share/`.             |
-| `cmake/share/`   | No        | Managed by `mulle-sde upgrade`. Changes will be lost.        |
-| `cmake/reflect/` | No        | Auto-generated by `mulle-sde reflect`. Changes will be lost. |
+| Path | Editable |
+| --- | --- |
+| `CMakeLists.txt` | yes, high-level settings |
+| `cmake/` | yes, overrides (copy from `cmake/share/`) |
+| `cmake/share/` | no, `mulle-sde upgrade` owns it |
+| `cmake/reflect/` | no, `mulle-sde reflect` owns it |
