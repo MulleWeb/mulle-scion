@@ -123,7 +123,7 @@ or when I need them.
 
 ## Add
 
-Use [mulle-sde](//github.com/mulle-sde) to add mulle-scion to your project:
+Use [mulle-sde](https://mulle-sde.github.io/) to add mulle-scion to your project:
 
 ``` sh
 mulle-sde add github:MulleWeb/mulle-scion
@@ -133,7 +133,7 @@ mulle-sde add github:MulleWeb/mulle-scion
 
 ### Install with mulle-sde
 
-Use [mulle-sde](//github.com/mulle-sde) to build and install mulle-scion and all dependencies:
+Use [mulle-sde](https://mulle-sde.github.io/) to build and install mulle-scion and all dependencies:
 
 ``` sh
 mulle-sde install --prefix /usr/local \
