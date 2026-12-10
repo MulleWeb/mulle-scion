@@ -14,7 +14,6 @@
    dependencies =
    (
       {
-         description="🐚 Build the musl C library for static executables";
          domain="github";
          name="mulle-musl";
          repo="mulle-musl";
@@ -22,7 +21,6 @@
          user="mulle-cc";
       },
       {
-         description="🐚 Add -static flag to musl-gcc (and clang)";
          domain="github";
          name="mulle-musl-cc";
          repo="mulle-musl-cc";

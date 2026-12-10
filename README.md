@@ -51,7 +51,6 @@ Arguments:
 Examples:
    echo '***{{ VALUE }}***' | mulle-scion - args - VALUE="VfL Bochum 1848"
    echo '***{{ __ARGV__[ 0]}}***' | mulle-scion - none - "VfL Bochum 1848"
-
 ```
 
 
@@ -146,8 +145,8 @@ Install the requirements:
 
 | Requirements                                 | Description
 |----------------------------------------------|-----------------------
-| [mulle-musl](https://github.com/mulle-cc/mulle-musl)             | 🐚 Build the musl C library for static executables
-| [mulle-musl-cc](https://github.com/mulle-cc/mulle-musl-cc)             | 🐚 Add -static flag to musl-gcc (and clang)
+| [mulle-musl](https://github.com/mulle-cc/mulle-musl)             | 
+| [mulle-musl-cc](https://github.com/mulle-cc/mulle-musl-cc)             | 
 | [MulleScion](https://github.com/MulleWeb/MulleScion)             | 🌱 A modern template engine for Objective C
 | [MulleHoedown](https://github.com/MulleWeb/MulleHoedown)             | 💃🏼 Markdown support for mulle-objc
 | [MulleBashStringExpansion](https://github.com/MulleWeb/MulleBashStringExpansion)             | 🤯 Bash like string expansion

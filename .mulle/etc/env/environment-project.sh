@@ -58,3 +58,21 @@ export PROJECT_EXTENSIONS="m:aam"
 export PROJECT_ASSET_DIR="asset"
 
 
+#
+#
+#
+export TEST_PROJECT_URL="/home/src/release/mulle-objc-0.40/MulleWeb"
+
+
+#
+#
+#
+export TEST_PROJECT_NODETYPE="git"
+
+
+#
+#
+#
+export TEST_PROJECT_TAG=""
+
+
