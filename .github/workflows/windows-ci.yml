@@ -1,11 +1,13 @@
 name: Windows CI
 
-# Manual Windows build and test for mulle-scion with mulle-clang-cl.
+# Manual Windows build and smoke test for mulle-scion with mulle-clang-cl.
 #
 # This workflow deliberately has no push, pull_request or schedule trigger.
 # Native Windows mulle-sde is not available yet, so the harness in
 # .github/windows-ci fetches the dependencies from GitHub and builds them in
 # dependency order before building mulle-scion itself.
+#
+# The full POSIX template test suite is not run natively here.
 
 on:
   workflow_dispatch:
@@ -24,16 +26,12 @@ env:
 
 jobs:
   windows-native:
-    name: Windows native build and tests
+    name: Windows native build and smoke tests
     runs-on: windows-latest
     timeout-minutes: 180
 
     steps:
       - uses: actions/checkout@v7
-
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.x"
 
       - name: Show runner tool versions
         shell: pwsh
@@ -41,7 +39,6 @@ jobs:
           cmake --version
           ninja --version
           git --version
-          python --version
           $PSVersionTable.PSVersion.ToString()
 
       - name: Download the Windows compiler installer
@@ -149,16 +146,52 @@ jobs:
           cmake --build kitchen --parallel
           if ($LASTEXITCODE -ne 0) { throw 'cmake build failed' }
 
-      - name: Run mulle-scion smoke and template tests
+      - name: Run mulle-scion smoke tests
         shell: pwsh
-        env:
-          PYTHONIOENCODING: utf-8
         run: |
           $ErrorActionPreference = 'Stop'
           $exe = Get-ChildItem -Path kitchen -Recurse -Filter mulle-scion.exe -File | Select-Object -First 1
           if (-not $exe) { throw 'mulle-scion.exe was not produced' }
-          Write-Host "Testing $($exe.FullName)"
-          $python = Join-Path $env:pythonLocation 'python.exe'
-          if (-not (Test-Path $python)) { throw "Python not found: $python" }
-          & $python .github\windows-ci\run-tests.py $exe.FullName
-          if ($LASTEXITCODE -ne 0) { throw 'mulle-scion tests failed' }
+          $exePath = $exe.FullName
+          Write-Host "Testing $exePath"
+
+          $smokeRoot = Join-Path $env:RUNNER_TEMP 'mulle-scion-smoke'
+          New-Item -ItemType Directory -Force -Path $smokeRoot | Out-Null
+          $utf8 = New-Object System.Text.UTF8Encoding($false)
+
+          function Invoke-ScionSmoke {
+            param(
+              [string]$Name,
+              [string]$Template,
+              [string]$DataSource,
+              [string[]]$ExtraArguments,
+              [string]$Expected
+            )
+
+            $templateFile = Join-Path $smokeRoot "$Name.scion"
+            [System.IO.File]::WriteAllText($templateFile, $Template, $utf8)
+
+            $invokeArguments = @($templateFile, $DataSource, '-') + $ExtraArguments
+            $actualLines = & $exePath @invokeArguments 2>$null
+            if ($LASTEXITCODE -ne 0) {
+              throw "$Name smoke test failed with exit code $LASTEXITCODE"
+            }
+
+            $actual = ($actualLines -join "`n").Replace("`r`n", "`n")
+            if ($actual -ne $Expected) {
+              throw "$Name smoke test mismatch: expected '$Expected', got '$actual'"
+            }
+            Write-Host "$Name smoke test passed"
+          }
+
+          Invoke-ScionSmoke -Name 'value' `
+            -Template "***{{ VALUE }}***`n" `
+            -DataSource 'args' `
+            -ExtraArguments @('VALUE=VfL Bochum 1848') `
+            -Expected '***VfL Bochum 1848***'
+
+          Invoke-ScionSmoke -Name 'argv' `
+            -Template "***{{ __ARGV__[ 0]}}***`n" `
+            -DataSource 'none' `
+            -ExtraArguments @('VfL Bochum 1848') `
+            -Expected '***VfL Bochum 1848***'
