@@ -42,7 +42,7 @@
 
 #include <signal.h>
 #include <stdlib.h>
-#include <unistd.h>
+#include <mulle-time/mulle-time.h>
 
 
 @implementation WebServer
@@ -233,7 +233,7 @@ static void   signal_handler( int sig_num)
        [server optionCStringForKeyCString:"document_root"]);
 
    while( global_exit_flag == 0)
-      sleep( 1);
+      mulle_relativetime_sleep( 1.0);
 
    NSLog( @"Exiting on signal %d, waiting for all threads to finish...",
           global_exit_flag);

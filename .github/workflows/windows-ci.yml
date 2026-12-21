@@ -1,0 +1,158 @@
+name: Windows CI
+
+# Manual Windows build and test for mulle-scion with mulle-clang-cl.
+#
+# This workflow deliberately has no push, pull_request or schedule trigger.
+# Native Windows mulle-sde is not available yet, so the harness in
+# .github/windows-ci fetches the dependencies from GitHub and builds them in
+# dependency order before building mulle-scion itself.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "mulle-clang version to install"
+        required: true
+        type: string
+        default: "23.1.7.2"
+
+permissions:
+  contents: read
+
+env:
+  MULLE_CLANG_VERSION: ${{ inputs.version }}
+
+jobs:
+  windows-native:
+    name: Windows native build and tests
+    runs-on: windows-latest
+    timeout-minutes: 180
+
+    steps:
+      - name: Show runner tool versions
+        shell: pwsh
+        run: |
+          cmake --version
+          ninja --version
+          git --version
+          python --version
+          $PSVersionTable.PSVersion.ToString()
+
+      - uses: actions/checkout@v7
+
+      - name: Download the Windows compiler installer
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $url = "https://github.com/mulle-cc/mulle-clang-project/releases/download/$env:VERSION/mulle-clang-$env:VERSION-windows-x64.exe"
+          $installer = Join-Path $env:RUNNER_TEMP "mulle-clang-$env:VERSION-windows-x64.exe"
+
+          Write-Host "Downloading $url"
+          curl.exe -fL --retry 3 --output $installer $url
+          if ($LASTEXITCODE -ne 0) {
+            throw "Download failed ($LASTEXITCODE): $url"
+          }
+          if (-not (Test-Path $installer) -or (Get-Item $installer).Length -eq 0) {
+            throw "Downloaded installer is missing or empty: $installer"
+          }
+
+          "INSTALLER=$installer" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Install the compiler
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $arguments = @('/VERYSILENT', '/NORESTART')
+          Write-Host "Running $env:INSTALLER $($arguments -join ' ')"
+          $process = Start-Process -FilePath $env:INSTALLER -ArgumentList $arguments -Wait -PassThru
+          Write-Host "Installer exit code: $($process.ExitCode)"
+          if ($process.ExitCode -ne 0) {
+            throw "Installer failed with exit code $($process.ExitCode)"
+          }
+
+      - name: Add the compiler to PATH
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $app = Join-Path $env:ProgramFiles "mulle-objc\mulle-clang-project\$env:VERSION"
+          if (-not (Test-Path (Join-Path $app 'bin\mulle-clang-cl.exe'))) {
+            throw "Installed compiler is missing: $app\bin\mulle-clang-cl.exe"
+          }
+
+          $bin = Join-Path $app 'bin'
+          $env:Path = "$bin;$($env:Path)"
+          $bin | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          "MULLE_CLANG_ROOT=$app" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+          & mulle-clang-cl --version
+          if ($LASTEXITCODE -ne 0) {
+            throw "mulle-clang-cl --version failed with exit code $LASTEXITCODE"
+          }
+
+      - name: Initialize MSVC developer environment
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          if (-not (Test-Path $vswhere)) {
+            throw "vswhere.exe not found: $vswhere"
+          }
+          $vsPath = (& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Out-String).Trim()
+          if (-not $vsPath) {
+            throw 'Visual Studio with MSVC C++ tools is not installed'
+          }
+          $vcvars = Join-Path $vsPath 'VC\Auxiliary\Build\vcvars64.bat'
+          if (-not (Test-Path $vcvars)) {
+            throw "vcvars64.bat not found: $vcvars"
+          }
+          Write-Host "Loading MSVC environment from $vcvars"
+
+          $environment = @{}
+          cmd /c "`"$vcvars`" >nul && set" | ForEach-Object {
+            if ($_ -match '^([^=]+)=(.*)$') {
+              $environment[$matches[1]] = $matches[2]
+            }
+          }
+          if (-not $environment.ContainsKey('LIB') -or -not $environment.ContainsKey('INCLUDE')) {
+            throw 'vcvars64.bat did not set LIB and INCLUDE'
+          }
+          foreach ($name in @('INCLUDE', 'LIB', 'LIBPATH', 'VCINSTALLDIR', 'VCToolsInstallDir', 'WindowsSdkDir', 'WindowsSDKVersion', 'UniversalCRTSdkDir', 'UCRTVersion')) {
+            if ($environment.ContainsKey($name)) {
+              "$name=$($environment[$name])" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            }
+          }
+          if ($environment.ContainsKey('Path')) {
+            ($environment['Path'] -split ';' | Where-Object { $_ }) | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          }
+
+      - name: Configure mulle-scion and dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          cmake -G Ninja -S .github\windows-ci -B kitchen `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_C_COMPILER=mulle-clang-cl
+          if ($LASTEXITCODE -ne 0) { throw 'cmake configure failed' }
+
+      - name: Build mulle-scion and dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          cmake --build kitchen --parallel
+          if ($LASTEXITCODE -ne 0) { throw 'cmake build failed' }
+
+      - name: Run mulle-scion smoke and template tests
+        shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Get-ChildItem -Path kitchen -Recurse -Filter mulle-scion.exe -File | Select-Object -First 1
+          if (-not $exe) { throw 'mulle-scion.exe was not produced' }
+          Write-Host "Testing $($exe.FullName)"
+          python .github\windows-ci\run-tests.py $exe.FullName
+          if ($LASTEXITCODE -ne 0) { throw 'mulle-scion tests failed' }

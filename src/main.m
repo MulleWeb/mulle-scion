@@ -38,8 +38,16 @@
 #import "WebServer.h"
 #import <MulleObjC/NSDebug.h>
 
-#include <sys/param.h>  // for MAXPATHLEN
-#include <unistd.h>
+#if defined( _WIN32)
+# include <direct.h>
+# ifndef MAXPATHLEN
+#  define MAXPATHLEN 1024
+# endif
+#else
+# include <sys/param.h>  // for MAXPATHLEN
+# include <unistd.h>
+#endif
+#include <mulle-time/mulle-time.h>
 
 // all C strings
 #ifndef DEBUG
@@ -550,7 +558,11 @@ static int   main_www( NSArray *arguments, NSArray *searchPath)
          s = DOCUMENT_ROOT;
          if( s[ 0] != '/')
          {
+#if defined( _WIN32)
+            if( _getcwd( buf, MAXPATHLEN + 1))
+#else
             if( getcwd( buf, MAXPATHLEN + 1))
+#endif
             {
                if( strlen( buf) + strlen( s) + 2 <= MAXPATHLEN)
                {
@@ -771,7 +783,7 @@ NS_ENDHANDLER
 #endif
 # ifdef PROFILE
    // sleeping for the sampler to hit stuff
-   sleep( 2);
+   mulle_relativetime_sleep( 2.0);
 # endif
    return( rval);
 }

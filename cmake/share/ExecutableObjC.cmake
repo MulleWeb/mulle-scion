@@ -41,10 +41,24 @@ endif()
 # so we just export everything for now..
 #
 if( WIN32)
-   target_link_options("${EXECUTABLE_LINK_TARGET}"
-      PUBLIC
-         "SHELL:LINKER:--export-all-symbols"
-   )
+   if( LINK_PHASE)
+      if( MSVC)
+         # MSVC's linker does not understand GNU's --export-all-symbols. Keep
+         # the registration/init symbols visible to the runtime's dynamic
+         # lookup explicitly.
+         target_link_options("${EXECUTABLE_LINK_TARGET}"
+            PUBLIC
+               "/EXPORT:__register_mulle_objc_universe"
+               "/EXPORT:_mulle_atinit"
+               "/EXPORT:_mulle_atexit"
+         )
+      else()
+         target_link_options("${EXECUTABLE_LINK_TARGET}"
+            PUBLIC
+               "SHELL:LINKER:--export-all-symbols"
+         )
+      endif()
+   endif()
 endif()
 
 #
