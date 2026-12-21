@@ -215,6 +215,12 @@ if( LINK_PHASE)
       ${UTF8_MANIFEST_SOURCES}
    )
 
+   if( UTF8_MANIFEST_SOURCES AND (MSVC OR CMAKE_C_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC"))
+      # The resource already embeds the manifest. Stop the MSVC-style linker
+      # from generating a second manifest resource with the same ID.
+      target_link_options( "${EXECUTABLE_NAME}" PRIVATE "/MANIFEST:NO")
+   endif()
+
    add_dependencies( "${EXECUTABLE_NAME}"
       ${EXECUTABLE_COMPILE_TARGET}
       ${EXECUTABLE_DEPENDENCY_NAMES}
