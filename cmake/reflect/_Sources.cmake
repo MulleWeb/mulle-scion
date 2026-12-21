@@ -36,7 +36,7 @@ dox/properties.plist
 dox/requires.scion
 dox/#!.scion
 dox/[].scion
-dox/|.scion
+dox/pipe.scion
 dox/__scion_banner.scion
 dox/__scion_footer.scion
 dox/__scion_macros.scion
