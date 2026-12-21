@@ -29,6 +29,12 @@ jobs:
     timeout-minutes: 180
 
     steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+
       - name: Show runner tool versions
         shell: pwsh
         run: |
@@ -37,8 +43,6 @@ jobs:
           git --version
           python --version
           $PSVersionTable.PSVersion.ToString()
-
-      - uses: actions/checkout@v7
 
       - name: Download the Windows compiler installer
         shell: pwsh
