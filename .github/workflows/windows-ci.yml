@@ -158,5 +158,7 @@ jobs:
           $exe = Get-ChildItem -Path kitchen -Recurse -Filter mulle-scion.exe -File | Select-Object -First 1
           if (-not $exe) { throw 'mulle-scion.exe was not produced' }
           Write-Host "Testing $($exe.FullName)"
-          python .github\windows-ci\run-tests.py $exe.FullName
+          $python = Join-Path $env:pythonLocation 'python.exe'
+          if (-not (Test-Path $python)) { throw "Python not found: $python" }
+          & $python .github\windows-ci\run-tests.py $exe.FullName
           if ($LASTEXITCODE -ne 0) { throw 'mulle-scion tests failed' }
