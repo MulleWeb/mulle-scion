@@ -199,8 +199,11 @@ if( LINK_PHASE)
 "1 24 \"utf8-executable.manifest\"
 ")
 
+      # Use the source file INCLUDE_DIRECTORIES property so CMake spells the
+      # include flag for whichever resource compiler is in use (windres uses
+      # --include-dir, MSVC rc uses -I).
       set_source_files_properties( "${_utf8_rc}" PROPERTIES
-         COMPILE_OPTIONS "--include-dir=${CMAKE_CURRENT_BINARY_DIR}")
+         INCLUDE_DIRECTORIES "${CMAKE_CURRENT_BINARY_DIR}")
 
       set( UTF8_MANIFEST_SOURCES "${_utf8_rc}")
    endif()
